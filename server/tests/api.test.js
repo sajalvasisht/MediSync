@@ -4,12 +4,12 @@ import bcrypt from 'bcrypt';
 import request from 'supertest';
 import app from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
-import { env } from '../src/config/env.js';
 import AuditLog from '../src/modules/audit/auditLog.model.js';
 import RefreshToken from '../src/modules/auth/refreshToken.model.js';
 import DoctorProfile, { VERIFICATION_STATUS } from '../src/modules/users/doctorProfile.model.js';
 import PatientProfile from '../src/modules/users/patientProfile.model.js';
 import User, { ROLES } from '../src/modules/users/user.model.js';
+import { getTestMongoUri, stopTestMongo } from './helpers/testDb.js';
 
 const TEST_PASSWORD = 'Password123!';
 
@@ -26,7 +26,7 @@ const createAdmin = async () => {
 
 describe('MediSync Member 1 Backend API', () => {
   before(async () => {
-    await connectDB(env.mongodbUri);
+    await connectDB(await getTestMongoUri());
   });
 
   beforeEach(async () => {
@@ -41,6 +41,7 @@ describe('MediSync Member 1 Backend API', () => {
 
   after(async () => {
     await disconnectDB();
+    await stopTestMongo();
   });
 
   describe('Health & Fallback', () => {
