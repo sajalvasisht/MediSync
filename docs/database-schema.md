@@ -71,3 +71,62 @@ Database: **MongoDB** with **Mongoose** (`strictQuery: true`).
 - `metadata`: `Mixed` (non-sensitive operational metadata only)
 - `ip`: `String`
 - `timestamps`: `createdAt`, `updatedAt` (indexed `{ createdAt: -1 }`)
+
+---
+
+# Scheduling & Appointments (Member 2)
+
+### 6. `availabilities` (`Availability`)
+One document per doctor holding the recurring weekly pattern.
+- `doctorId`: `ObjectId` ref `DoctorProfile` (required, **unique**)
+- `weekly`: `[{ dayOfWeek: 0-6, ranges: [{ startMinutes, endMinutes }] }]`
+  - Times are minute offsets from midnight **in the doctor's timezone**.
+  - Ranges are validated and normalized (sorted, non-overlapping, `start < end`).
+- `updatedBy`: `ObjectId` ref `User`
+- `timestamps`: `createdAt`, `updatedAt`
+- **Indexes**: `{ doctorId: 1 }` unique
+
+### 7. `scheduleexceptions` (`ScheduleException`)
+One document per doctor and calendar date.
+- `doctorId`: `ObjectId` ref `DoctorProfile` (required, indexed)
+- `date`: `String` `YYYY-MM-DD` (required)
+- `fullDayLeave`: `Boolean` (default `false`)
+- `customRanges`: `[{ startMinutes, endMinutes }]` — replaces the weekly pattern for that date
+- `unavailableRanges`: `[{ startMinutes, endMinutes }]` — subtracts from the effective ranges
+- `note`: `String` (max 500)
+- `createdBy`: `ObjectId` ref `User`
+- `timestamps`: `createdAt`, `updatedAt`
+- **Indexes**:
+  - `{ doctorId: 1, date: 1 }` **unique**
+  - `{ doctorId: 1, date: 1, fullDayLeave: 1 }`
+
+### 8. `appointments` (`Appointment`)
+- `doctorId`: `ObjectId` ref `DoctorProfile` (required, indexed)
+- `doctorUserId`: `ObjectId` ref `User` (required, indexed — doctor-side queries)
+- `patientId`: `ObjectId` ref `User` (required, indexed)
+- `date`: `String` `YYYY-MM-DD` (doctor-local calendar date)
+- `startMinutes` / `endMinutes`: `Number` (doctor-local wall clock)
+- `startAt` / `endAt`: `Date` (absolute UTC instants for overlap checks and reminders)
+- `timezone`: `String` (snapshot of the doctor timezone)
+- `durationMinutes` / `bufferMinutes`: `Number` (snapshot of the doctor's slot settings)
+- `status`: `String` enum `['HELD', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'EXPIRED']` (indexed)
+- `expiresAt`: `Date | null` (hold expiry)
+- `notes`, `cancelReason`, `cancelledAt`, `cancelledBy`, `confirmedAt`, `completedAt`, `expiredAt`
+- `rescheduleHistory`: `[{ fromDate, fromStartMinutes, fromStartAt, fromEndAt, toDate, toStartMinutes, toStartAt, toEndAt, rescheduledAt, rescheduledBy }]`
+- `createdBy`: `ObjectId` ref `User`
+- `timestamps`: `createdAt`, `updatedAt`
+- **Indexes**:
+  - `{ patientId: 1, startAt: -1 }`
+  - `{ doctorUserId: 1, startAt: -1 }`
+  - `{ doctorId: 1, date: 1, startAt: 1 }`
+  - `{ doctorId: 1, startAt: 1 }` **unique, partial** where `status ∈ {HELD, CONFIRMED}` — database-level guard against two live appointments starting at the same instant
+  - `{ status: 1, expiresAt: 1 }` — supports stale-hold sweeps
+
+### 9. `bookinglocks` (`BookingLock`)
+Short-lived per-doctor mutex used to serialize the interval-overlap check and booking insert. MongoDB cannot express “no overlapping intervals” as a unique index, so this lock provides the stronger guarantee without transactions.
+- `doctorId`: `ObjectId` ref `DoctorProfile` (required, **unique**)
+- `owner`: `String` (UUID of the lock holder)
+- `lockedUntil`: `Date` (required)
+- **Indexes**:
+  - `{ doctorId: 1 }` unique
+  - `{ lockedUntil: 1 }` TTL (`expireAfterSeconds: 0`) — abandoned locks expire automatically

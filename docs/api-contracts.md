@@ -128,3 +128,107 @@ All endpoints require `Authorization: Bearer <accessToken>`.
 ### `GET /api/doctors/:id`
 - **Auth**: Public for verified doctors; `ADMIN` or owning doctor may also view unverified profiles.
 - **Response `200`**: `{ doctor }`
+
+---
+
+## Doctor Availability & Slots (Member 2)
+
+Scheduling is expressed in the doctor's `DoctorProfile.timezone`. Request times use
+24-hour `HH:mm`; dates use `YYYY-MM-DD`. All generated slots are future-only.
+
+### `GET /api/doctors/me/availability`
+- **Roles**: `DOCTOR`
+- **Response `200`**: `{ doctorId, timezone, consultationDurationMinutes, bufferMinutes, weekly: [{ dayOfWeek, ranges: [{ start, end }] }], updatedAt }`
+
+### `PUT /api/doctors/me/availability`
+- **Roles**: `DOCTOR`
+- **Body**: `{ weekly: [{ dayOfWeek: 0-6, ranges: [{ start, end }] }] }`
+- **Rules**: one entry per weekday, ranges sorted and non-overlapping, `start < end`.
+- **Response `200`**: same shape as above.
+- **Errors**: `400 VALIDATION_ERROR`, `400 INVALID_TIME_RANGE`, `400 OVERLAPPING_TIME_RANGES`, `400 INVALID_TIMEZONE`, `409 SCHEDULE_CONFLICT` (a confirmed future appointment would fall outside the new pattern; `details` lists the appointments).
+
+### `GET /api/doctors/:id/availability`
+- **Auth**: Public for `VERIFIED` doctors; owner or `ADMIN` may view unverified profiles.
+- **Response `200`**: availability shape above.
+- **Errors**: `404 DOCTOR_NOT_FOUND`
+
+### `GET /api/doctors/:id/slots`
+- **Auth**: Public for `VERIFIED` doctors.
+- **Query** (one of):
+  - `date=YYYY-MM-DD`
+  - `from=YYYY-MM-DD&to=YYYY-MM-DD`
+  - `from=YYYY-MM-DD&days=1..31` (defaults to today + 13 days)
+- **Response `200`**: `{ doctorId, timezone, consultationDurationMinutes, bufferMinutes, from, to, totalSlots, days: [{ date, slots: [{ start, end, startMinutes, endMinutes, startAt, endAt }] }] }`
+- **Behavior**: slots are generated from effective availability (weekly + exception), spaced by `consultationDurationMinutes + bufferMinutes`, skip past times, DST gaps, confirmed appointments and active holds.
+- **Errors**: `400 VALIDATION_ERROR`, `400 DATE_RANGE_TOO_LARGE` (>31 days), `404 DOCTOR_NOT_FOUND`
+
+### `GET /api/doctors/me/exceptions`
+- **Roles**: `DOCTOR`
+- **Query**: `from` (default today), `to` (optional)
+- **Response `200`**: `{ exceptions: [{ id, doctorId, date, fullDayLeave, customRanges, unavailableRanges, note, createdAt, updatedAt }] }`
+
+### `POST /api/doctors/me/exceptions`
+- **Roles**: `DOCTOR`
+- **Body**: `{ date, fullDayLeave?, customRanges?, unavailableRanges?, note? }`
+- **Rules**: full-day leave cannot include ranges; otherwise at least one of `customRanges` / `unavailableRanges` is required. At most one exception per doctor and date.
+- **Response `201`**: `{ exception }`
+- **Errors**: `409 EXCEPTION_EXISTS`, `409 SCHEDULE_CONFLICT`, `400 INVALID_EXCEPTION`
+
+### `PATCH /api/doctors/me/exceptions/:exceptionId`
+- **Roles**: `DOCTOR` (own schedule only)
+- **Response `200`**: `{ exception }`
+
+### `DELETE /api/doctors/me/exceptions/:exceptionId`
+- **Roles**: `DOCTOR` (own schedule only)
+- **Response `200`**: `{ id, deleted: true }`
+
+---
+
+## Appointments (`/api/appointments`)
+
+All routes require `Authorization: Bearer <accessToken>`.
+
+Lifecycle: `HELD → CONFIRMED → COMPLETED | NO_SHOW`, with `CANCELLED` from `HELD`/`CONFIRMED` and `EXPIRED` from an abandoned `HELD`. Terminal states cannot transition again.
+
+### `POST /api/appointments`
+- **Roles**: `PATIENT`
+- **Body**: `{ doctorId, date, start: "HH:mm", notes? }`
+- **Behavior**: validates the doctor is verified/active/accepting appointments and that the exact slot is currently free, then creates a `HELD` appointment with `expiresAt = now + BOOKING_HOLD_MINUTES` (default 10).
+- **Response `201`**: `{ appointment }`
+- **Errors**: `409 DOCTOR_NOT_BOOKABLE`, `409 DOCTOR_UNAVAILABLE`, `409 SLOT_UNAVAILABLE`, `409 BOOKING_IN_PROGRESS`
+
+### `POST /api/appointments/:id/confirm`
+- **Roles**: Patient owner, treating doctor, or `ADMIN`
+- **Response `200`**: `{ appointment }` with `status: "CONFIRMED"` and `expiresAt: null`
+- **Errors**: `409 HOLD_EXPIRED`, `409 INVALID_STATUS_TRANSITION`, `409 APPOINTMENT_STATE_CHANGED`, `403 FORBIDDEN`
+
+### `GET /api/appointments`
+- **Roles**: `PATIENT` (own), `DOCTOR` (own patients), `ADMIN` (all)
+- **Query**: `status`, `from`, `to`, `doctorId` / `patientId` (admin), `page` (default 1), `limit` (default 20, max 50)
+- **Response `200`**: `{ appointments, pagination: { total, page, limit, totalPages } }`
+- **Behavior**: expires stale holds before querying; sorted by `startAt` descending.
+
+### `GET /api/appointments/:id`
+- **Roles**: Patient owner, treating doctor, or `ADMIN`
+- **Response `200`**: `{ appointment }`
+- **Errors**: `403 FORBIDDEN`, `404 APPOINTMENT_NOT_FOUND`
+
+### `POST /api/appointments/:id/cancel`
+- **Roles**: Patient owner, treating doctor, or `ADMIN`
+- **Body**: `{ reason? }`
+- **Response `200`**: `{ appointment }` (idempotent for an already `CANCELLED` appointment)
+- **Errors**: `409 INVALID_STATUS_TRANSITION` from terminal states.
+
+### `PATCH /api/appointments/:id/reschedule`
+- **Roles**: Patient owner, treating doctor, or `ADMIN`
+- **Body**: `{ date, start }`
+- **Behavior**: revalidates the target against availability and other bookings, keeps the appointment's existing status, and appends an entry to `rescheduleHistory`.
+- **Response `200`**: `{ appointment }`
+- **Errors**: `400 NO_SCHEDULE_CHANGE`, `409 SLOT_UNAVAILABLE`, `409 INVALID_STATUS_TRANSITION`, `409 HOLD_EXPIRED`
+
+### `PATCH /api/appointments/:id/status`
+- **Roles**: Treating doctor or `ADMIN`
+- **Body**: `{ status: "COMPLETED" | "NO_SHOW" }`
+- **Rules**: only after `startAt`.
+- **Response `200`**: `{ appointment }`
+- **Errors**: `409 APPOINTMENT_NOT_STARTED`, `409 INVALID_STATUS_TRANSITION`, `403 FORBIDDEN`

@@ -55,3 +55,46 @@ Each feature module under `server/src/modules/<moduleName>/` separates concerns 
   - Reuse `recordAuditEvent` from `server/src/modules/audit/audit.service.js` for sensitive medical record access and payment events.
 - **Member 4 (Frontend Integration)**:
   - `GET /api/doctors` returns fields aligned with `frontend/src/data/doctors.js` (`id`, `userId`, `name`, `specialty`, `city`, `language`, `fee`, `rating`, `reviewCount`, `bio`, `yearsExp`, `education`, `hospital`, `avatar`, `consultType`, `isAvailable`).
+
+## Scheduling & Appointment Architecture (Member 2)
+
+```
+server/src/modules/
+├── scheduling/                       # Weekly availability, exceptions, slots
+│   ├── availability.model.js         # One weekly pattern per doctor
+│   ├── scheduleException.model.js    # One exception per doctor/date
+│   ├── range.schema.js               # Shared minute-range subdocument
+│   ├── schedule.utils.js             # Range normalization, subtraction, conflict checks
+│   ├── availability.service.js       # Read/update availability with conflict protection
+│   ├── exceptions.service.js         # Leave, partial blocks, custom days
+│   ├── slots.service.js              # Timezone-aware future slot generation
+│   ├── scheduling.validation.js      # Zod schemas
+│   ├── availability.controller.js
+│   └── availability.routes.js
+└── appointments/
+    ├── appointment.model.js          # Lifecycle, status transitions, indexes
+    ├── bookingLock.model.js          # Per-doctor mutex with TTL
+    ├── bookingLock.service.js        # Acquire/release around booking and rescheduling
+    ├── appointment.service.js        # Holds, confirmation, cancel, reschedule, history
+    ├── appointments.validation.js
+    ├── appointments.controller.js
+    └── appointments.routes.js
+
+server/src/utils/time.js              # Intl-based timezone/DST helpers (no date library)
+server/src/config/indexes.js          # Explicit critical index creation at startup
+```
+
+### Timezone and slot model
+- All recurring availability and exceptions are stored as minute offsets from midnight in `DoctorProfile.timezone`.
+- Appointments store both the doctor-local calendar representation (`date`, `startMinutes`, `endMinutes`) and absolute UTC instants (`startAt`, `endAt`). The UTC pair is used for overlap checks, reminders, and reminders in later members.
+- `utils/time.js` converts wall-clock time to UTC using `Intl.DateTimeFormat`, so DST offsets are handled without a dependency. Nonexistent local times during the spring-forward gap return `null` and are skipped rather than silently shifted.
+- Slots are generated at `consultationDurationMinutes + bufferMinutes` intervals, only in the future, and only where the whole consultation fits inside an effective availability range.
+
+### Double-booking prevention
+1. **Unique partial index** on `(doctorId, startAt)` for `HELD`/`CONFIRMED` catches identical starts at the database layer.
+2. **Per-doctor `BookingLock`** serializes the interval-overlap check plus insert, so overlapping intervals that start at different times (for example 09:10–09:40 vs 09:00–09:30) cannot both be created. A stale lock expires after 10 seconds (TTL index), so a crashed request cannot block a doctor permanently.
+3. **Overlap queries**, not equality checks, determine whether a candidate slot is occupied; slot generation also removes any slot that overlaps a live appointment.
+4. No transactions are required, so the module works on standalone MongoDB as well as replica sets.
+
+### Schedule-change safety
+Confirmed future appointments block availability updates and exceptions that would remove their time from the schedule (`409 SCHEDULE_CONFLICT` with the conflicting appointments in `details`). Nothing is silently invalidated: the doctor must reschedule or cancel first.

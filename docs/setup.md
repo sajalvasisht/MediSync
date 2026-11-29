@@ -21,6 +21,7 @@
    cp .env.example .env
    ```
    Update `.env` with strong random secrets for `JWT_SECRET` and `JWT_REFRESH_SECRET`, and configure `MONGODB_URI`.
+   Booking holds default to 10 minutes; override with `BOOKING_HOLD_MINUTES` (minimum 1).
 
 3. Ensure MongoDB is running, then optionally seed an admin account and sample verified doctors:
    ```bash
@@ -33,14 +34,20 @@
    ```
    The API will listen on `http://localhost:5000` (check `GET http://localhost:5000/api/health`).
 
-5. Run the automated API test suite (uses `NODE_ENV=test` against the configured `MONGODB_URI` or `mongodb://127.0.0.1:27017/medisync_test`):
+5. Run the automated API test suite. No local MongoDB is required: tests start an
+   in-memory MongoDB (`mongodb-memory-server`) unless `MONGODB_URI_TEST` is set to a
+   disposable test database. `NODE_ENV=test` is applied by the npm script.
    ```bash
-   NODE_ENV=test npm test
+   npm test
    ```
-   On PowerShell:
-   ```powershell
-   $env:NODE_ENV="test"; npm test
+   To use an existing test database instead:
+   ```bash
+   MONGODB_URI_TEST=mongodb://127.0.0.1:27017/medisync_test npm test
    ```
+
+   Test groups cover availability, validation, exceptions, slot generation, timezone/DST,
+   past filtering, holds, booking, concurrent double-booking, cancel/reschedule/history,
+   status transitions, authorization, and error responses.
 
 ---
 
