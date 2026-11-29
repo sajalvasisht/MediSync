@@ -32,4 +32,5 @@ export const env = {
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   bcryptSaltRounds: Math.max(10, Number(process.env.BCRYPT_SALT_ROUNDS) || 12),
+  bookingHoldMinutes: Math.max(1, Number(process.env.BOOKING_HOLD_MINUTES) || 10),
 };

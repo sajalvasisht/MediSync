@@ -7,6 +7,7 @@ import authRoutes from './modules/auth/auth.routes.js';
 import doctorsRoutes from './modules/doctors/doctors.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import availabilityRoutes from './modules/scheduling/availability.routes.js';
+import appointmentsRoutes from './modules/appointments/appointments.routes.js';
 import { sendSuccess } from './utils/apiResponse.js';
 
 const app = express();
@@ -39,6 +40,7 @@ app.use('/api/users', usersRoutes);
 // that /api/doctors/me/* is not captured by /api/doctors/:id.
 app.use('/api/doctors', availabilityRoutes);
 app.use('/api/doctors', doctorsRoutes);
+app.use('/api/appointments', appointmentsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
