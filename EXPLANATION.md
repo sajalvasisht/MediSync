@@ -1,6 +1,6 @@
 # MediSync — Engineering & Architectural Explanation
 
-A comprehensive, beginner-friendly guide explaining the technical design, architectural patterns, component mechanics, and plain Node.js server implementation of MediSync.
+A comprehensive, beginner-friendly guide explaining the technical design, architectural patterns, and component mechanics of MediSync, a frontend-only React application.
 
 ---
 
@@ -14,11 +14,7 @@ A comprehensive, beginner-friendly guide explaining the technical design, archit
    - [Interactive Before/After Clinical Comparer](#b-interactive-beforeafter-clinical-comparer)
    - [Symptom & Specialist Advisor Quiz](#c-symptom--specialist-advisor-quiz)
    - [Interactive Blueprint Floor Plan](#d-interactive-blueprint-floor-plan)
-5. [The Plain Node.js Backend Stub](#5-the-plain-nodejs-backend-stub)
-   - [How the Hand-Written Router Works](#how-the-hand-written-router-works)
-   - [Handling CORS Manually](#handling-cors-manually)
-   - [How to Add New Endpoints](#how-to-add-new-endpoints)
-6. [State Management & Mock Service Layer](#6-state-management--mock-service-layer)
+5. [State Management & Mock Service Layer](#5-state-management--mock-service-layer)
 
 ---
 
@@ -30,11 +26,11 @@ The reference UI has a bespoke, high-end organic aesthetic (Playfair serif itali
 - **Pixel-level precision**: Direct control over padding, shadows, line-heights, and responsive shifts.
 - **Effortless theming**: Brand changes can be executed in seconds via `tokens.css` and `brand.js`.
 
-### Why Native Node.js `http` for the Backend?
-For a frontend-first architecture, adding heavy frameworks like Express, Mongoose, or Prisma before the frontend API contract is stabilized adds maintenance overhead. A zero-dependency Node.js server using only `http`:
-- Starts instantaneously with zero build step.
-- Requires no `npm install` for the backend.
-- Demonstrates clean fundamental understanding of HTTP protocols: URL parsing, HTTP method matching, status codes, and manual CORS headers.
+### Why a Frontend-Only Architecture with Mock Data?
+This build is a UI prototype. Keeping all data in local JavaScript modules means:
+- It runs instantly with no server, database, or API keys.
+- The data contract is stable and easy to inspect in `frontend/src/data/`.
+- A real backend can be added later behind `frontend/src/services/api.js` without touching components.
 
 ---
 
@@ -161,66 +157,23 @@ In `src/components/landing/Blueprint.jsx`:
 
 ---
 
-## 5. The Plain Node.js Backend Stub
+## 5. State Management & Mock Service Layer
 
-The backend at `backend/src/server.js` uses standard Node.js without Express or external frameworks.
-
-### How the Hand-Written Router Works
-In `backend/src/router.js`, a route table stores route patterns:
-```javascript
-const routes = [
-  { method: 'GET', pattern: '/', handler: handleRoot },
-  { method: 'GET', pattern: '/api/health', handler: handleHealth },
-  { method: 'GET', pattern: /^\/api\/doctors\/(?<id>[^/]+)$/, handler: handleGetDoctor },
-  { method: 'GET', pattern: '/api/doctors', handler: handleGetDoctors },
-];
-```
-- **Static Strings**: Matched using direct string equality (`route.pattern === pathname`).
-- **Dynamic Parameterized Routes**: Matched using regular expressions with named capture groups (`(?<id>[^/]+)`). When matched, Node captures `id` and passes it directly to the handler as `params.id`.
-
-### Handling CORS Manually
-In `backend/src/utils/cors.js`, headers are manually set on the `http.ServerResponse`:
-```javascript
-function setCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-}
-```
-If an HTTP `OPTIONS` preflight request is detected, the server returns HTTP 204 No Content immediately.
-
-### How to Add New Endpoints
-1. Create a new handler in `backend/src/handlers/index.js`:
-   ```javascript
-   function handleGetSpecialties(req, res) {
-     sendJSON(res, 200, ['Cardiology', 'Dermatology', 'Pediatrics']);
-   }
-   ```
-2. Register the path in `backend/src/router.js`:
-   ```javascript
-   { method: 'GET', pattern: '/api/specialties', handler: handleGetSpecialties }
-   ```
-
----
-
-## 6. State Management & Mock Service Layer
-
-In `frontend/src/services/api.js`, a thin abstraction layer decouples UI components from the underlying data source:
+In `frontend/src/services/api.js`, a thin abstraction layer decouples UI components from the data source:
 
 ```javascript
-const USE_REAL_API = import.meta.env.VITE_USE_REAL_API === 'true';
-
 export const getDoctors = async (filters = {}) => {
-  if (!USE_REAL_API) {
-    // Synchronously filter local JavaScript mock data
-    return mockDoctors.filter(...);
-  }
-  // Otherwise, fetch from the Node.js API server
-  return apiFetch(`/doctors?${params}`);
+  let result = [...mockDoctors];
+  if (filters.specialty) result = result.filter(d => d.specialty === filters.specialty);
+  // ...other filters
+  return result;
 };
 ```
 
+Doctor, slot, and testimonial data are imported from `frontend/src/data/`. Appointments, reviews, and slot bookings live in module-level in-memory arrays, so they survive navigation but reset on a full page reload.
+
 This ensures:
-1. The frontend works **100% out of the box** without running any backend.
-2. Turning on `VITE_USE_REAL_API=true` seamlessly routes requests through Vite's reverse proxy to `http://localhost:5000/api/doctors`.
-3. When transitioning to a production backend (e.g. Express/MongoDB), only `services/api.js` needs adjustments.
+
+1. The frontend works **100% out of the box** with no server running.
+2. All reads and writes are local and synchronous, so there is no network latency or failure state.
+3. When a real backend is needed later, only `services/api.js` has to change.

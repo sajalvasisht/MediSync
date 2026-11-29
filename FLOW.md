@@ -86,31 +86,23 @@ flowchart LR
 
 ---
 
-## 4. Request Flow (Frontend to Node.js Backend)
+## 4. Data Flow (Frontend-Only Mock Layer)
 
-The interaction between the React client and the standalone native Node.js HTTP service.
+There is no server. The React client reads from local datasets and keeps writes in memory.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Patient Browser
     participant FE as React Frontend (Vite)
-    participant API as Node.js HTTP Server (Port 5000)
-    participant Handler as Route Handlers & Data
+    participant API as services/api.js
+    participant Data as Local data modules & in-memory stores
 
     User->>FE: Navigates to /doctors?specialty=Cardiology
-    FE->>FE: Check VITE_USE_REAL_API flag
-    
-    alt If Real API Enabled
-        FE->>API: GET /api/doctors?specialty=Cardiology
-        API->>API: router.js checks CORS & RegExp pattern
-        API->>Handler: handleGetDoctors(req, res, params, searchParams)
-        Handler-->>API: Filtered JSON list
-        API-->>FE: HTTP 200 JSON Response + CORS Headers
-    else If Mock Data Mode
-        FE->>FE: api.js filters local doctors.js dataset
-    end
-    
+    FE->>API: getDoctors({ specialty: "Cardiology" })
+    API->>Data: Read mockDoctors from src/data/doctors.js
+    API->>API: Filter by specialty, city, fee, rating
+    API-->>FE: Filtered doctor list
     FE-->>User: Renders Filtered Doctor Cards
 ```
 

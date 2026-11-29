@@ -1,5 +1,5 @@
 /**
- * Mock doctors data — mirrors backend/src/data/doctors.js
+ * Mock doctors data — the source of truth for this frontend-only build
  * Keep fields in sync when the real API is wired up.
  */
 import doc1 from '../assets/doctors/doctor-1.jpg';

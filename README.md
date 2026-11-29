@@ -14,12 +14,9 @@ MediSync's design replicates an ultra-clean, serene organic healthcare aesthetic
 - [Folder Structure](#folder-structure)
 - [Prerequisites](#prerequisites)
 - [Installation & Running](#installation--running)
-  - [1. Backend Setup](#1-backend-setup)
-  - [2. Frontend Setup](#2-frontend-setup)
 - [Environment Variables](#environment-variables)
-- [Available Routes & Endpoints](#available-routes--endpoints)
+- [Available Routes](#available-routes)
   - [Frontend Routes](#frontend-routes)
-  - [Backend API Endpoints](#backend-api-endpoints)
 - [Future Roadmap](#future-roadmap)
 
 ---
@@ -82,10 +79,8 @@ MediSync connects patients directly with verified clinical specialists for secur
 - **Typography**: Playfair Display (Serif display), Inter (Body), JetBrains Mono (Badges & Eyebrows)
 - **Styling**: Vanilla CSS with strict CSS custom properties (`tokens.css`, `global.css`)
 
-### Backend (Minimal Node.js Stub)
-- **Runtime**: Plain Node.js (Built-in `http` module only)
-- **Dependencies**: Zero external dependencies (No Express, no database, no ORM)
-- **Architecture**: Hand-written modular regex router, CORS headers, JSON request/response handlers
+### Data
+- **Frontend-only**: All doctors, slots, reviews, and appointments are served from local mock datasets and in-memory stores. There is no server, database, or API layer.
 
 ---
 
@@ -98,60 +93,46 @@ telemedicine-platform/
 ├── EXPLANATION.md                 # Architecture, design decisions & code breakdown
 ├── .gitignore
 │
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── index.html
-│   ├── .env.example
-│   └── src/
-│       ├── main.jsx
-│       ├── App.jsx
-│       ├── config/
-│       │   └── brand.js           # Central brand variables (name, phone, links)
-│       ├── styles/
-│       │   ├── tokens.css         # CSS design variables (colors, fonts, radii, shadows)
-│       │   └── global.css         # Global resets, utility classes, and keyframes
-│       ├── hooks/
-│       │   ├── useScrollSpy.js    # IntersectionObserver active section tracker
-│       │   └── useInView.js       # Viewport trigger hook
-│       ├── data/
-│       │   ├── doctors.js         # Mock doctors directory
-│       │   ├── slots.js           # Doctor date & time availability
-│       │   ├── quiz.js            # Advisor questions & specialty mapping
-│       │   ├── caseStudies.js     # Before/After case data & metrics
-│       │   ├── blueprintZones.js  # Blueprint floor plan zones
-│       │   ├── testimonials.js    # Patient reviews data
-│       │   └── navLinks.js        # Navbar link items & section IDs
-│       ├── services/
-│       │   └── api.js             # Thin API service (switches mock vs backend)
-│       ├── components/
-│       │   ├── layout/            # Navbar, Footer, PageShell
-│       │   ├── common/            # Button, Card, Badge, Rating, Tabs
-│       │   ├── landing/           # Hero, FeaturedDoctor, Advisor, BeforeAfterSlider, Blueprint, Reviews, SanctuarySection
-│       │   └── consult/           # VideoTile, ChatPanel, Controls
-│       └── pages/
-│           ├── Landing/           # Pixel-faithful landing page
-│           ├── Doctors/           # Doctor discovery with multi-filters
-│           ├── DoctorProfile/     # Doctor credentials & interactive slot picker
-│           ├── Booking/           # Booking & simulated payment checkout
-│           ├── Auth/              # Login & Register UI
-│           ├── Dashboard/         # Patient and Doctor dashboards
-│           ├── Consult/           # Teleconsultation waiting room & video studio
-│           └── NotFound/          # Custom 404 page
-│
-└── backend/
+└── frontend/
     ├── package.json
+    ├── vite.config.js
+    ├── index.html
     ├── .env.example
     └── src/
-        ├── server.js              # Native Node http.createServer
-        ├── router.js              # Hand-written regex router with CORS
-        ├── handlers/
-        │   └── index.js           # Root, health, and doctors API handlers
+        ├── main.jsx
+        ├── App.jsx
+        ├── config/
+        │   └── brand.js           # Central brand variables (name, phone, links)
+        ├── styles/
+        │   ├── tokens.css         # CSS design variables (colors, fonts, radii, shadows)
+        │   └── global.css         # Global resets, utility classes, and keyframes
+        ├── hooks/
+        │   ├── useScrollSpy.js    # IntersectionObserver active section tracker
+        │   └── useInView.js       # Viewport trigger hook
         ├── data/
-        │   └── doctors.js         # Static doctor database
-        └── utils/
-            ├── cors.js            # CORS header utilities
-            └── response.js        # JSON response & error helpers
+        │   ├── doctors.js         # Mock doctors directory
+        │   ├── slots.js           # Doctor date & time availability
+        │   ├── quiz.js            # Advisor questions & specialty mapping
+        │   ├── caseStudies.js     # Before/After case data & metrics
+        │   ├── blueprintZones.js  # Blueprint floor plan zones
+        │   ├── testimonials.js    # Patient reviews data
+        │   └── navLinks.js        # Navbar link items & section IDs
+        ├── services/
+        │   └── api.js             # Mock service layer (in-memory data)
+        ├── components/
+        │   ├── layout/            # Navbar, Footer, PageShell
+        │   ├── common/            # Button, Card, Badge, Rating, Tabs
+        │   ├── landing/           # Hero, FeaturedDoctor, Advisor, BeforeAfterSlider, Blueprint, Reviews, SanctuarySection
+        │   └── consult/           # VideoTile, ChatPanel, Controls
+        └── pages/
+            ├── Landing/           # Pixel-faithful landing page
+            ├── Doctors/           # Doctor discovery with multi-filters
+            ├── DoctorProfile/     # Doctor credentials & interactive slot picker
+            ├── Booking/           # Booking & simulated payment checkout
+            ├── Auth/              # Login & Register UI
+            ├── Dashboard/         # Patient and Doctor dashboards
+            ├── Consult/           # Teleconsultation waiting room & video studio
+            └── NotFound/          # Custom 404 page
 ```
 
 ---
@@ -164,32 +145,6 @@ telemedicine-platform/
 ---
 
 ## Installation & Running
-
-### 1. Backend Setup
-
-The backend uses **native Node.js only** with no `npm install` needed!
-
-```bash
-cd backend
-
-# Start the Node HTTP server (default port 5000)
-node src/server.js
-
-# Or start in watch mode for development:
-npm run dev
-```
-
-The backend will be running at `http://localhost:5000`.
-
-Test endpoints:
-- `http://localhost:5000/`
-- `http://localhost:5000/api/health`
-- `http://localhost:5000/api/doctors`
-- `http://localhost:5000/api/doctors/1`
-
-### 2. Frontend Setup
-
-In a separate terminal:
 
 ```bash
 cd frontend
@@ -212,25 +167,13 @@ The application will be live at `http://localhost:5173`.
 
 ### Frontend (`frontend/.env`)
 ```ini
-# Port for Vite dev server (default: 5173)
-VITE_PORT=5173
-
-# Set to 'true' to proxy doctor calls to the Node.js backend
-VITE_USE_REAL_API=false
-
-# API base path (proxied by Vite to http://localhost:5000)
-VITE_API_BASE=/api
-```
-
-### Backend (`backend/.env`)
-```ini
-PORT=5000
-NODE_ENV=development
+# Brand name used in the UI
+VITE_BRAND_NAME=MediSync
 ```
 
 ---
 
-## Available Routes & Endpoints
+## Available Routes
 
 ### Frontend Routes
 | Route | Description |
@@ -245,14 +188,6 @@ NODE_ENV=development
 | `/dashboard/doctor` | Clinician workspace: Daily queue, Slot availability builder, Patient history |
 | `/consult/:roomId` | Video consultation chamber with pre-call waiting room, PiP video, live chat & controls |
 | `*` | Custom styled 404 error page |
-
-### Backend API Endpoints
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/` | API status and root greeting |
-| `GET` | `/api/health` | Service uptime and timestamp |
-| `GET` | `/api/doctors` | List all doctors (supports query filter `?specialty=...`) |
-| `GET` | `/api/doctors/:id` | Get single doctor by ID or returns 404 |
 
 ---
 
