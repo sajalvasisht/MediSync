@@ -6,6 +6,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.middleware.js'
 import authRoutes from './modules/auth/auth.routes.js';
 import doctorsRoutes from './modules/doctors/doctors.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
+import availabilityRoutes from './modules/scheduling/availability.routes.js';
 import { sendSuccess } from './utils/apiResponse.js';
 
 const app = express();
@@ -34,6 +35,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
+// Availability routes must be registered before the doctor discovery router so
+// that /api/doctors/me/* is not captured by /api/doctors/:id.
+app.use('/api/doctors', availabilityRoutes);
 app.use('/api/doctors', doctorsRoutes);
 
 app.use(notFoundHandler);

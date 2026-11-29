@@ -1,5 +1,6 @@
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { ensureSchedulingIndexes } from './config/indexes.js';
 import { env } from './config/env.js';
 
 let server;
@@ -7,6 +8,7 @@ let server;
 const startServer = async () => {
   try {
     await connectDB(env.mongodbUri);
+    await ensureSchedulingIndexes();
     console.log('Connected to MongoDB');
 
     server = app.listen(env.port, () => {
