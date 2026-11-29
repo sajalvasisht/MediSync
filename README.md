@@ -70,6 +70,11 @@ MediSync connects patients directly with verified clinical specialists for secur
 
 ## Tech Stack
 
+### Backend
+- **Runtime**: Node.js 18+ with Express.js (ES Modules)
+- **Database**: MongoDB with Mongoose
+- **Authentication & Security**: JWT (access + rotating refresh tokens), `bcrypt`, `helmet`, `cors`, `express-rate-limit`, `zod` validation, and `AuditLog` tracking.
+
 ### Frontend
 - **Framework**: React 18
 - **Build Tool**: Vite 5
@@ -80,7 +85,8 @@ MediSync connects patients directly with verified clinical specialists for secur
 - **Styling**: Vanilla CSS with strict CSS custom properties (`tokens.css`, `global.css`)
 
 ### Data
-- **Frontend-only**: All doctors, slots, reviews, and appointments are served from local mock datasets and in-memory stores. There is no server, database, or API layer.
+- **Backend API (`server/`)**: Persistent MongoDB storage for authentication, users, patient/doctor profiles, refresh tokens, doctor discovery, and audit logs.
+- **Frontend (`frontend/`)**: Currently uses local mock datasets and in-memory stores (`frontend/src/services/api.js`) pending Member 4 API integration.
 
 ---
 
@@ -92,6 +98,29 @@ telemedicine-platform/
 ├── FLOW.md                        # User journeys, route map & Mermaid diagrams
 ├── EXPLANATION.md                 # Architecture, design decisions & code breakdown
 ├── .gitignore
+│
+├── docs/                          # Backend architecture, API contracts, schema & setup
+│   ├── architecture.md
+│   ├── api-contracts.md
+│   ├── database-schema.md
+│   └── setup.md
+│
+├── server/                        # Modular Express.js + MongoDB backend (Member 1)
+│   ├── package.json
+│   ├── .env.example
+│   ├── tests/
+│   └── src/
+│       ├── config/
+│       ├── middleware/
+│       ├── modules/
+│       │   ├── auth/
+│       │   ├── users/
+│       │   ├── doctors/
+│       │   └── audit/
+│       ├── seeds/
+│       ├── utils/
+│       ├── app.js
+│       └── server.js
 │
 └── frontend/
     ├── package.json
@@ -141,10 +170,25 @@ telemedicine-platform/
 
 - **Node.js**: v18.0.0 or higher
 - **npm**: v9.0.0 or higher
+- **MongoDB**: Local MongoDB Community Server or MongoDB Atlas URI (for `server/`)
 
 ---
 
 ## Installation & Running
+
+### Backend (`server/`)
+
+```bash
+cd server
+npm install
+cp .env.example .env
+# Update MONGODB_URI, JWT_SECRET, and JWT_REFRESH_SECRET in .env
+npm run dev
+```
+
+See [docs/setup.md](docs/setup.md), [docs/api-contracts.md](docs/api-contracts.md), and [docs/database-schema.md](docs/database-schema.md) for full details.
+
+### Frontend (`frontend/`)
 
 ```bash
 cd frontend
