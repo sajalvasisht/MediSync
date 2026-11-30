@@ -232,3 +232,132 @@ Lifecycle: `HELD → CONFIRMED → COMPLETED | NO_SHOW`, with `CANCELLED` from `
 - **Rules**: only after `startAt`.
 - **Response `200`**: `{ appointment }`
 - **Errors**: `409 APPOINTMENT_NOT_STARTED`, `409 INVALID_STATUS_TRANSITION`, `403 FORBIDDEN`
+
+
+---
+
+## Consultations & WebRTC Signalling (Member 3)
+
+All `/api/consults` routes require `Authorization: Bearer <accessToken>` and verify the caller is the patient, treating doctor, or `ADMIN` for the appointment.
+
+### `POST /api/consults/:id/token`
+- **Params**: `id` = `appointmentId`
+- **Rules**: Appointment must be `CONFIRMED` and consultation must not be `ENDED`.
+- **Response `200`**: `{ consultation, roomToken, iceServers }`
+
+### `POST /api/consults/:id/join`
+- **Params**: `id` = `appointmentId`
+- **Behavior**: Updates waiting room (`patientWaiting` / `doctorReady`) and transitions `WAITING → ACTIVE` when the doctor joins.
+- **Response `200`**: `{ consultation, roomId, iceServers }`
+
+### `POST /api/consults/:id/end`
+- **Roles**: Treating `DOCTOR` or `ADMIN`
+- **Body**: `{ clinicalSummary? }` (encrypted at rest)
+- **Response `200`**: `{ consultation }`
+
+### `GET /api/consults/:id`
+- **Response `200`**: `{ consultation }`
+
+### Socket.io Signalling Events (`server/src/sockets/index.js`)
+Socket connections authenticate via `handshake.auth.token` (or `Authorization: Bearer <token>`).
+- **Client → Server**:
+  - `consult:join` (`{ appointmentId, roomToken? }`)
+  - `consult:leave` (`{ appointmentId, roomId? }`)
+  - `webrtc:offer` (`{ roomId, offer }`)
+  - `webrtc:answer` (`{ roomId, answer }`)
+  - `webrtc:ice-candidate` (`{ roomId, candidate }`)
+- **Server → Room**:
+  - `consult:joined`
+  - `consult:participant-left`
+  - `webrtc:offer` / `webrtc:answer` / `webrtc:ice-candidate`
+
+---
+
+## Medical Records (`/api/records`)
+
+### `GET /api/records/me`
+- **Roles**: `PATIENT`
+- **Query**: `recordType?`, `from?`, `to?`, `page`, `limit`
+- **Response `200`**: `{ records, allergies, bloodGroup, pagination }`
+
+### `GET /api/records/patient/:patientId`
+- **Roles**: `DOCTOR` (only if the doctor has a `CONFIRMED` or `COMPLETED` appointment with `patientId`) or `ADMIN`
+- **Response `200`**: `{ records, allergies, bloodGroup, pagination }`
+
+### `POST /api/records/upload`
+- **Content-Type**: `multipart/form-data` (optional `file` field: PDF, JPEG, PNG, WEBP, max 5MB, magic-byte verified)
+- **Body**: `{ recordType, title, description?, recordedAt?, appointmentId?, patientId?, allergies? }`
+- **Response `201`**: `{ record }` (with short-lived signed `file.downloadUrl`)
+
+### `GET /api/records/:id`
+- **Roles**: Patient owner, treating `DOCTOR`, or `ADMIN`
+- **Response `200`**: `{ record }`
+
+### `GET /api/records/:id/download`
+- **Auth**: Either `Authorization: Bearer <token>` (with ownership check) or short-lived signed `?token=...`
+- **Response `200`**: Decrypted binary stream with `Cache-Control: no-store`
+
+### `DELETE /api/records/:id`
+- **Roles**: Patient owner or `ADMIN`
+- **Response `200`**: `{ id, deleted: true }`
+
+---
+
+## Prescriptions (`/api/prescriptions`)
+
+### `POST /api/prescriptions`
+- **Roles**: Treating `DOCTOR` (appointment must be `CONFIRMED` or `COMPLETED`)
+- **Body**: `{ appointmentId, diagnosis, medications: [{ name, dosage, frequency, duration, instructions? }], advice?, followUpDate? }`
+- **Response `201`**: `{ prescription }` (encrypts `diagnosis` and `advice` at rest, generates `verificationCode`)
+
+### `GET /api/prescriptions/me`
+- **Roles**: `PATIENT`, `DOCTOR`, `ADMIN`
+- **Response `200`**: `{ prescriptions, pagination }`
+
+### `GET /api/prescriptions/:id`
+- **Roles**: Patient owner, issuing `DOCTOR`, or `ADMIN`
+- **Response `200`**: `{ prescription }`
+
+### `GET /api/prescriptions/:id/pdf`
+- **Roles**: Patient owner, issuing `DOCTOR`, or `ADMIN`
+- **Response `200`**: `application/pdf` generated via PDFKit (`Cache-Control: no-store`)
+
+### `GET /api/prescriptions/verify/:code`
+- **Auth**: Public (returns non-PHI authenticity metadata only)
+- **Response `200`**: `{ verification: { valid, verificationCode, issuedAt, doctor } }`
+
+---
+
+## Payments (`/api/payments`)
+
+### `POST /api/payments/create-order`
+- **Roles**: `PATIENT` (appointment owner, `HELD` status)
+- **Body**: `{ appointmentId }` (amount derived server-side from `DoctorProfile.fee * 100` paise)
+- **Response `201`**: `{ payment, order: { id, amount, currency, keyId } }`
+
+### `POST /api/payments/verify`
+- **Roles**: `PATIENT` (owner) or `ADMIN`
+- **Body**: `{ appointmentId, razorpayOrderId, razorpayPaymentId, razorpaySignature }`
+- **Behavior**: Verifies HMAC-SHA256 signature, captures payment, and confirms the appointment (`HELD → CONFIRMED`).
+- **Response `200`**: `{ payment, appointment }`
+
+### `POST /api/payments/webhook`
+- **Auth**: Razorpay `x-razorpay-signature` HMAC-SHA256 verification
+- **Response `200`**: `{ handled }`
+
+### `GET /api/payments/me`
+- **Roles**: `PATIENT` (own payments), `DOCTOR` (consultation earnings), `ADMIN` (all)
+- **Response `200`**: `{ payments, pagination }`
+
+### `POST /api/payments/:id/refund`
+- **Roles**: Patient owner, treating doctor (on `CANCELLED` appointment), or `ADMIN`
+- **Response `200`**: `{ payment }`
+
+---
+
+## Audit Logs (`/api/audit`)
+
+### `GET /api/audit`
+- **Roles**: `ADMIN`
+- **Query**: `action?`, `targetType?`, `actorId?`, `page`, `limit`
+- **Response `200`**: `{ logs, pagination }`

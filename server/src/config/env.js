@@ -33,4 +33,26 @@ export const env = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   bcryptSaltRounds: Math.max(10, Number(process.env.BCRYPT_SALT_ROUNDS) || 12),
   bookingHoldMinutes: Math.max(1, Number(process.env.BOOKING_HOLD_MINUTES) || 10),
+  encryptionKey:
+    process.env.ENCRYPTION_KEY ||
+    (isTest
+      ? 'test-only-encryption-key-minimum-32-chars!!'
+      : 'dev-only-insecure-encryption-key-change-me'),
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpUser: process.env.SMTP_USER || '',
+  smtpPassword: process.env.SMTP_PASSWORD || '',
+  smtpFrom: process.env.SMTP_FROM || 'no-reply@medisync.health',
+  stunUrls: process.env.STUN_URLS
+    ? process.env.STUN_URLS.split(',').map((s) => s.trim()).filter(Boolean)
+    : ['stun:stun.l.google.com:19302'],
+  turnUrl: process.env.TURN_URL || '',
+  turnUsername: process.env.TURN_USERNAME || '',
+  turnCredential: process.env.TURN_CREDENTIAL || '',
+  storageDir: process.env.STORAGE_DIR || path.resolve(__dirname, '../../storage/records'),
+  maxUploadBytes: Math.max(1024, Number(process.env.MAX_UPLOAD_BYTES) || 5 * 1024 * 1024),
+  signedUrlTtlSeconds: Math.max(30, Number(process.env.SIGNED_URL_TTL_SECONDS) || 300),
 };

@@ -8,6 +8,11 @@ import doctorsRoutes from './modules/doctors/doctors.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import availabilityRoutes from './modules/scheduling/availability.routes.js';
 import appointmentsRoutes from './modules/appointments/appointments.routes.js';
+import consultationsRoutes from './modules/consultations/consultations.routes.js';
+import recordsRoutes from './modules/records/records.routes.js';
+import prescriptionsRoutes from './modules/prescriptions/prescriptions.routes.js';
+import paymentsRoutes from './modules/payments/payments.routes.js';
+import auditRoutes from './modules/audit/audit.routes.js';
 import { sendSuccess } from './utils/apiResponse.js';
 
 const app = express();
@@ -41,6 +46,11 @@ app.use('/api/users', usersRoutes);
 app.use('/api/doctors', availabilityRoutes);
 app.use('/api/doctors', doctorsRoutes);
 app.use('/api/appointments', appointmentsRoutes);
+app.use('/api/consults', consultationsRoutes);
+app.use('/api/records', recordsRoutes);
+app.use('/api/prescriptions', prescriptionsRoutes);
+app.use('/api/payments', paymentsRoutes);
+app.use('/api/audit', auditRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

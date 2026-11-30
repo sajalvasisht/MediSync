@@ -1,9 +1,12 @@
+import http from 'http';
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { ensureSchedulingIndexes } from './config/indexes.js';
 import { env } from './config/env.js';
+import { initSocketServer } from './sockets/index.js';
 
 let server;
+let io;
 
 const startServer = async () => {
   try {
@@ -11,7 +14,10 @@ const startServer = async () => {
     await ensureSchedulingIndexes();
     console.log('Connected to MongoDB');
 
-    server = app.listen(env.port, () => {
+    server = http.createServer(app);
+    io = initSocketServer(server);
+
+    server.listen(env.port, () => {
       console.log(`MediSync server listening on port ${env.port} (${env.nodeEnv})`);
     });
   } catch (err) {
@@ -22,6 +28,9 @@ const startServer = async () => {
 
 const shutdown = async (signal) => {
   console.log(`Received ${signal}. Shutting down gracefully...`);
+  if (io) {
+    await new Promise((resolve) => io.close(resolve));
+  }
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }

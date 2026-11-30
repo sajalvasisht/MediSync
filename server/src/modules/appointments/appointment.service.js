@@ -5,6 +5,10 @@ import { minutesToTimeString, timeStringToMinutes } from '../../utils/time.js';
 import User, { ROLES } from '../users/user.model.js';
 import DoctorProfile, { VERIFICATION_STATUS } from '../users/doctorProfile.model.js';
 import { recordAuditEvent } from '../audit/audit.service.js';
+import {
+  notifyAppointmentCancelled,
+  notifyAppointmentConfirmed,
+} from '../notifications/notification.service.js';
 import { assertDoctorTimezone } from '../scheduling/availability.service.js';
 import { buildSlotsForDoctorDate } from '../scheduling/slots.service.js';
 import { withDoctorBookingLock } from './bookingLock.service.js';
@@ -295,7 +299,14 @@ export const confirmAppointment = async (actor, appointmentId, meta = {}) => {
     ip: meta.ip,
   });
 
-  return serializeAppointment(await reloadAppointment(confirmed._id));
+  const reloaded = await reloadAppointment(confirmed._id);
+  await notifyAppointmentConfirmed({
+    appointment: reloaded,
+    patient: reloaded.patientId,
+    doctor: reloaded.doctorUserId,
+  });
+
+  return serializeAppointment(reloaded);
 };
 
 export const cancelAppointment = async (actor, appointmentId, payload = {}, meta = {}) => {
@@ -331,7 +342,14 @@ export const cancelAppointment = async (actor, appointmentId, payload = {}, meta
     ip: meta.ip,
   });
 
-  return serializeAppointment(await reloadAppointment(appointment._id));
+  const reloaded = await reloadAppointment(appointment._id);
+  await notifyAppointmentCancelled({
+    appointment: reloaded,
+    patient: reloaded.patientId,
+    doctor: reloaded.doctorUserId,
+  });
+
+  return serializeAppointment(reloaded);
 };
 
 export const rescheduleAppointment = async (actor, appointmentId, payload, meta = {}) => {

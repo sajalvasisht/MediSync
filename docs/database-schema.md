@@ -130,3 +130,56 @@ Short-lived per-doctor mutex used to serialize the interval-overlap check and bo
 - **Indexes**:
   - `{ doctorId: 1 }` unique
   - `{ lockedUntil: 1 }` TTL (`expireAfterSeconds: 0`) — abandoned locks expire automatically
+
+
+---
+
+# Consultations, Medical Records, Prescriptions & Payments (Member 3)
+
+### 10. `consultations` (`Consultation`)
+- `appointmentId`: `ObjectId` ref `Appointment` (required, **unique**)
+- `doctorId`, `doctorUserId`, `patientId`: `ObjectId` refs
+- `roomId`: `String` (required, **unique**)
+- `status`: `String` enum `['WAITING', 'ACTIVE', 'ENDED', 'CANCELLED']`
+- `waitingRoom`: `{ patientWaiting, doctorReady, admittedAt }`
+- `participants`: `[{ userId, role, joinedAt, leftAt }]`
+- `startedAt`, `endedAt`, `durationSeconds`
+- `clinicalSummary`: `String` (AES-256-GCM encrypted at rest)
+
+### 11. `medicalrecords` (`MedicalRecord`)
+- `patientId`, `uploadedBy`, `appointmentId`: `ObjectId` refs
+- `recordType`: `String` enum `['LAB_REPORT', 'IMAGING', 'PRESCRIPTION', 'MEDICAL_HISTORY', 'ALLERGY', 'CLINICAL_NOTE', 'OTHER']`
+- `title`: `String`
+- `description`: `String` (AES-256-GCM encrypted at rest)
+- `recordedAt`: `Date`
+- `allergies`: `[String]`
+- `file`: `{ storageKey, originalName, mimeType, sizeBytes, encrypted }` (stored AES-256-GCM encrypted under `STORAGE_DIR`)
+- `isDeleted`, `deletedAt`
+
+### 12. `prescriptions` (`Prescription`)
+- `appointmentId`: `ObjectId` ref `Appointment` (required, **unique**)
+- `consultationId`, `doctorId`, `doctorUserId`, `patientId`: `ObjectId` refs
+- `diagnosis`: `String` (AES-256-GCM encrypted at rest)
+- `medications`: `[{ name, dosage, frequency, duration, instructions }]`
+- `advice`: `String` (AES-256-GCM encrypted at rest)
+- `followUpDate`: `Date | null`
+- `verificationCode`: `String` (required, **unique**)
+- `signatureHash`: `String` (HMAC-SHA256)
+- `issuedAt`: `Date`
+
+### 13. `payments` (`Payment`)
+- `appointmentId`, `patientId`, `doctorId`, `doctorUserId`: `ObjectId` refs
+- `amount`: `Number` (paise), `currency`: `String` (`'INR'`)
+- `razorpayOrderId`: `String` (required, **unique**)
+- `razorpayPaymentId`: `String | null` (partial unique when string)
+- `razorpaySignature`: `String | null` (`select: false`)
+- `status`: `String` enum `['CREATED', 'CAPTURED', 'FAILED', 'REFUNDED']`
+- `paidAt`, `refundId`, `refundAmount`, `refundedAt`, `failureReason`
+
+### 14. `notificationlogs` (`NotificationLog`)
+- `dedupKey`: `String` (required, **unique**)
+- `channel`: `String` enum `['EMAIL', 'SMS']`
+- `eventType`: `String`
+- `recipientUserId`: `ObjectId` ref `User`
+- `status`: `String` enum `['SENT', 'SKIPPED', 'FAILED']`
+- `sentAt`: `Date`
