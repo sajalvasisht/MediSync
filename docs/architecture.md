@@ -98,3 +98,25 @@ server/src/config/indexes.js          # Explicit critical index creation at star
 
 ### Schedule-change safety
 Confirmed future appointments block availability updates and exceptions that would remove their time from the schedule (`409 SCHEDULE_CONFLICT` with the conflicting appointments in `details`). Nothing is silently invalidated: the doctor must reschedule or cancel first.
+
+
+## Consultations, Medical Records, Prescriptions, Payments & Security (Member 3)
+
+```
+server/src/
+├── sockets/index.js                  # Socket.io JWT auth + WebRTC signalling
+├── middleware/upload.middleware.js   # Multer memory upload + magic-byte validation
+├── utils/encryption.js               # AES-256-GCM text/buffer encryption & signed download tokens
+└── modules/
+    ├── consultations/                # Room tokens, waiting room, session lifecycle
+    ├── records/                      # Encrypted private medical document storage & timeline
+    ├── prescriptions/                # Encrypted prescriptions, PDFKit export & verification
+    ├── payments/                     # Razorpay order creation, HMAC verification, refunds
+    └── notifications/                # Deduplicated SMTP email notifications (no PHI in emails)
+```
+
+### Security & Privacy Design
+- **Field & File Encryption**: `utils/encryption.js` encrypts sensitive clinical text (`MedicalRecord.description`, `Prescription.diagnosis`, `Prescription.advice`, `Consultation.clinicalSummary`) and uploaded medical documents at rest using AES-256-GCM (`ENCRYPTION_KEY`).
+- **Private Storage**: Uploaded documents are stored outside any static web root (`STORAGE_DIR`) and retrieved either via authenticated ownership-checked endpoints or short-lived HMAC-signed download tokens (`SIGNED_URL_TTL_SECONDS`).
+- **Doctor-Patient Relationship Enforcement**: Doctors can only access a patient's medical records if they have a `CONFIRMED` or `COMPLETED` appointment with that patient.
+- **Audit Logging**: Record creation/access/downloads, prescription creation/access/PDF exports, consultation joins/endings, and payment events are persisted in `AuditLog` without logging clinical content.
