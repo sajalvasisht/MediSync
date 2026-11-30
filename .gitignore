@@ -19,3 +19,6 @@ coverage/
 tmp/
 .mongodb-test-data/
 server/storage/
+
+# Presentations
+*.pptx
