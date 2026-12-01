@@ -31,6 +31,7 @@ export const env = {
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  autoVerifyDoctors: process.env.AUTO_VERIFY_DOCTORS === 'true',
   bcryptSaltRounds: Math.max(10, Number(process.env.BCRYPT_SALT_ROUNDS) || 12),
   bookingHoldMinutes: Math.max(1, Number(process.env.BOOKING_HOLD_MINUTES) || 10),
   encryptionKey:
@@ -55,4 +56,6 @@ export const env = {
   storageDir: process.env.STORAGE_DIR || path.resolve(__dirname, '../../storage/records'),
   maxUploadBytes: Math.max(1024, Number(process.env.MAX_UPLOAD_BYTES) || 5 * 1024 * 1024),
   signedUrlTtlSeconds: Math.max(30, Number(process.env.SIGNED_URL_TTL_SECONDS) || 300),
+  chatFollowupDays: Math.max(1, Number(process.env.CHAT_FOLLOWUP_DAYS) || 14),
+  chatMaxMessageLength: Math.max(100, Number(process.env.CHAT_MAX_MESSAGE_LENGTH) || 2000),
 };

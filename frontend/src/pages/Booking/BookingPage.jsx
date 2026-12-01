@@ -1,25 +1,29 @@
-import React, { useState } from 'react';
-import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { ShieldCheck, Video, CreditCard, QrCode, Building, CheckCircle2, Calendar, Clock, ArrowRight } from 'lucide-react';
-import doctors from '../../data/doctors';
-import { createAppointment, bookDoctorSlot } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { confirmAppointment, createAppointment, getDoctor } from '../../services/endpoints';
 import Badge from '../../components/common/Badge';
 import './BookingPage.css';
 
 const BookingPage = () => {
   const { doctorId } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { user, profile } = useAuth();
 
-  const doctor = doctors.find(d => d.id === doctorId) || doctors[0];
-  const date = searchParams.get('date') || '2026-10-29';
-  const time = searchParams.get('time') || '10:00 AM';
+  const [doctor, setDoctor] = useState(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(true);
+  const [bookingError, setBookingError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const date = searchParams.get('date') || '';
+  const time = searchParams.get('time') || '';
 
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [formData, setFormData] = useState({
-    patientName: '',
-    email: '',
-    phone: '',
+    patientName: user?.name || '',
+    email: user?.email || '',
+    phone: profile?.phone || '',
     symptoms: '',
     cardNumber: '•••• •••• •••• 4242',
     cardExp: '12/28',
@@ -27,56 +31,120 @@ const BookingPage = () => {
     upiId: 'patient@okhdfcbank',
   });
 
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      patientName: prev.patientName || user?.name || '',
+      email: prev.email || user?.email || '',
+      phone: prev.phone || profile?.phone || '',
+    }));
+  }, [user?.name, user?.email, profile?.phone]);
+
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    setLoadingDoctor(true);
+    getDoctor(doctorId)
+      .then((doc) => { if (active) setDoctor(doc); })
+      .catch((err) => { if (active) setBookingError(err?.message || 'Unable to load doctor.'); })
+      .finally(() => { if (active) setLoadingDoctor(false); });
+    return () => { active = false; };
+  }, [doctorId]);
+
+  if (user && user.role !== 'PATIENT') {
+    return (
+      <div className="booking-page">
+        <div className="booking-container">
+          <div className="booking-step-card">
+            <Badge variant="sage" className="booking-badge">
+              PATIENT ACCOUNT REQUIRED
+            </Badge>
+            <h1 className="booking-title text-display">Booking Restricted</h1>
+            <div className="auth-error-alert" role="alert" style={{ marginTop: '1rem', marginBottom: '1.25rem' }}>
+              <span>Doctors cannot book consultations. Please log in as a patient.</span>
+            </div>
+            <Link to={user.role === 'DOCTOR' ? '/dashboard/doctor' : '/'} className="confirmed-dash-btn">
+              Return to Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const handleConfirm = async (e) => {
     e.preventDefault();
-    if (!formData.patientName || !formData.email || !formData.phone) return;
+    setBookingError('');
+    if (!date || !time) {
+      setBookingError('Please select a date and time slot on the doctor profile first.');
+      return;
+    }
 
+    setSubmitting(true);
     try {
-      const booked = await createAppointment({
-        doctor: doctor.name,
+      const holdRes = await createAppointment({
         doctorId: doctor.id,
-        specialty: doctor.specialty,
-        hospital: doctor.hospital,
-        date: `${date} at ${time}`,
-        time,
-        patientName: formData.patientName,
-        email: formData.email,
-        phone: formData.phone,
-        fee: doctor.fee,
+        date,
+        start: time,
+        ...(formData.symptoms.trim() ? { notes: formData.symptoms.trim() } : {}),
       });
+      const booked = holdRes?.appointment || holdRes;
+      const appointmentId = booked.id || booked._id;
 
       try {
-        await bookDoctorSlot(doctor.id, { date, slot: time });
-      } catch (slotErr) {
-        console.warn('Slot booking notice:', slotErr);
+        await confirmAppointment(appointmentId);
+      } catch {
+        // Keep held appointment if confirmation is restricted
       }
 
       setConfirmedBooking({
-        id: booked.id,
-        roomId: booked.roomId,
+        id: appointmentId,
+        roomId: appointmentId,
         doctor,
         date,
         time,
-        patientName: formData.patientName,
+        patientName: formData.patientName || user?.name || 'Patient',
         fee: doctor.fee,
       });
     } catch (err) {
-      console.error('Failed to book appointment via API:', err);
-      const roomId = `room-${Math.random().toString(36).substring(2, 9)}`;
-      setConfirmedBooking({
-        id: `BK-${Math.floor(100000 + Math.random() * 900000)}`,
-        roomId,
-        doctor,
-        date,
-        time,
-        patientName: formData.patientName,
-        fee: doctor.fee,
-      });
+      if (err?.status === 403) {
+        setBookingError(
+          `Doctors cannot book consultations. Please log in as a patient. (${err?.code || 'FORBIDDEN'}: ${err?.message || 'Forbidden'})`,
+        );
+      } else {
+        const codePrefix = err?.code ? `[${err.code}] ` : '';
+        setBookingError(`${codePrefix}${err?.message || 'Failed to book appointment.'}`);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  if (loadingDoctor) {
+    return (
+      <div className="booking-page">
+        <div className="booking-container">
+          <div className="booking-step-card">Loading consultation details...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!doctor) {
+    return (
+      <div className="booking-page">
+        <div className="booking-container">
+          <div className="booking-step-card">
+            <h1 className="booking-title text-display">Doctor Not Found</h1>
+            <p className="booking-subtitle">{bookingError || 'Unable to load doctor details.'}</p>
+            <Link to="/doctors" className="confirmed-dash-btn">Browse Specialists</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="booking-page">
@@ -95,6 +163,11 @@ const BookingPage = () => {
                 </p>
 
                 <form onSubmit={handleConfirm} className="booking-form">
+                  {bookingError && (
+                    <div className="auth-error-alert" role="alert" style={{ marginBottom: '1rem' }}>
+                      <span>{bookingError}</span>
+                    </div>
+                  )}
                   <div className="form-section-title">1. Patient Details</div>
 
                   <div className="booking-field-row">

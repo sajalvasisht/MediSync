@@ -79,14 +79,14 @@ const Hero = () => (
                 <Star key={i} size={12} className="hero__star-icon" aria-hidden="true" />
               ))}
             </div>
-            <span className="hero__star-label">1,200+ Patients Helped</span>
+            <span className="hero__star-label">Verified Specialists</span>
           </div>
           {/* Safety */}
-          <div className="hero__safety" aria-label="99.4% safety rating">
+          <div className="hero__safety" aria-label="End-to-end encrypted care">
             <Shield size={14} className="hero__safety-icon" aria-hidden="true" />
             <div>
-              <span className="hero__safety-val">99.4% Safety Rating</span>
-              <span className="hero__safety-sub">Encrypted &amp; Mercury-Free Care</span>
+              <span className="hero__safety-val">End-to-End Encrypted</span>
+              <span className="hero__safety-sub">HIPAA &amp; DPDP Ready Care</span>
             </div>
           </div>
         </motion.div>
@@ -100,16 +100,16 @@ const Hero = () => (
         transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
         aria-hidden="true"
       >
-        {/* Floating testimonial card */}
+        {/* Floating consult highlight card */}
         <motion.div
           className="hero__testimonial-card"
           animate={{ y: [0, -8, 0] }}
           transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
         >
-          <div className="hero__t-avatar">E</div>
+          <div className="hero__t-avatar">M</div>
           <div className="hero__t-body">
-            <div className="hero__t-name">Emily Thorne <span className="hero__t-badge">Verified Patient</span></div>
-            <p className="hero__t-text">"It felt like a luxurious high-end experience. Completely painless and beautiful results."</p>
+            <div className="hero__t-name">MediSync Care <span className="hero__t-badge">Encrypted Studio</span></div>
+            <p className="hero__t-text">"Private HD video consultations, digital prescriptions, and encrypted health records in one place."</p>
           </div>
         </motion.div>
 

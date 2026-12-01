@@ -15,3 +15,16 @@ export const authRateLimiter = rateLimit({
     code: 'RATE_LIMIT_EXCEEDED',
   },
 });
+
+export const chatSendRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: env.isTest ? 500 : 20,
+  keyGenerator: (req) => req.user?.id || req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many messages sent. Please wait a moment before sending again.',
+    code: 'RATE_LIMIT_EXCEEDED',
+  },
+});

@@ -12,10 +12,11 @@ const startServer = async () => {
   try {
     await connectDB(env.mongodbUri);
     await ensureSchedulingIndexes();
-    console.log('Connected to MongoDB');
+    console.log('MongoDB connected');
 
     server = http.createServer(app);
     io = initSocketServer(server);
+    app.set('io', io);
 
     server.listen(env.port, () => {
       console.log(`MediSync server listening on port ${env.port} (${env.nodeEnv})`);

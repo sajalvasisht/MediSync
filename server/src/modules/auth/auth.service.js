@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { hashToken, signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt.js';
 import { recordAuditEvent } from '../audit/audit.service.js';
-import DoctorProfile from '../users/doctorProfile.model.js';
+import DoctorProfile, { VERIFICATION_STATUS } from '../users/doctorProfile.model.js';
 import PatientProfile from '../users/patientProfile.model.js';
 import User, { ROLES } from '../users/user.model.js';
 import RefreshToken from './refreshToken.model.js';
@@ -64,6 +64,12 @@ export const registerUser = async (input, meta = {}) => {
       profile = await DoctorProfile.create({
         userId: user._id,
         ...input.doctorProfile,
+        ...(env.autoVerifyDoctors
+          ? {
+              verificationStatus: VERIFICATION_STATUS.VERIFIED,
+              verifiedAt: new Date(),
+            }
+          : {}),
       });
     } else {
       profile = await PatientProfile.create({

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Eye, EyeOff, Lock, Mail, Stethoscope, User, UserPlus } from 'lucide-react';
 import Badge from '../../components/common/Badge';
-import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import './Auth.css';
 
 const SPECIALTY_OPTIONS = [
@@ -94,13 +94,20 @@ const RegisterPage = () => {
 
     setSubmitting(true);
     try {
-      const data = await register(payload, true);
-      navigate(getDashboardPathForRole(data?.user?.role || role), { replace: true });
+      await register(payload);
+      navigate('/login', {
+        replace: true,
+        state: {
+          email: trimmedEmail,
+          toastMessage: 'Account created successfully. Please sign in.',
+        },
+      });
     } catch (err) {
+      const firstFieldError = err?.fieldErrors ? Object.values(err.fieldErrors)[0] : null;
       const firstDetail = Array.isArray(err?.details) && err.details.length > 0
         ? err.details[0]?.message
         : null;
-      setErrorMsg(firstDetail || err?.message || 'Registration failed. Please verify your details.');
+      setErrorMsg(firstFieldError || firstDetail || err?.message || 'Registration failed. Please verify your details.');
     } finally {
       setSubmitting(false);
     }

@@ -1,32 +1,114 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Calendar, Clock, Video, ShieldCheck, MapPin, Globe, Award, CheckCircle2, ArrowLeft } from 'lucide-react';
-import doctors from '../../data/doctors';
-import slotsData from '../../data/slots';
+import { getDoctor, getDoctorSlots } from '../../services/endpoints';
 import Badge from '../../components/common/Badge';
 import Rating from '../../components/common/Rating';
 import './DoctorProfilePage.css';
 
+const getUpcomingDates = (days = 7) => {
+  const result = [];
+  const base = new Date();
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    result.push(`${yyyy}-${mm}-${dd}`);
+  }
+  return result;
+};
+
 const DoctorProfilePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const doctor = doctors.find(d => d.id === id) || doctors[0];
-  const doctorSlots = slotsData[doctor.id] || slotsData['1'];
+  const availableDates = useMemo(() => getUpcomingDates(7), []);
 
-  const availableDates = Object.keys(doctorSlots);
-  const [selectedDate, setSelectedDate] = useState(availableDates[0] || '2026-10-29');
-  const [selectedTime, setSelectedTime] = useState(doctorSlots[selectedDate]?.[0] || '');
+  const [doctor, setDoctor] = useState(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(true);
+  const [doctorError, setDoctorError] = useState('');
+
+  const [selectedDate, setSelectedDate] = useState(availableDates[0]);
+  const [slots, setSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedTime, setSelectedTime] = useState('');
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingDoctor(true);
+    setDoctorError('');
+    getDoctor(id)
+      .then((doc) => {
+        if (active) setDoctor(doc);
+      })
+      .catch((err) => {
+        if (active) setDoctorError(err?.message || 'Doctor not found.');
+      })
+      .finally(() => {
+        if (active) setLoadingDoctor(false);
+      });
+    return () => { active = false; };
+  }, [id]);
+
+  useEffect(() => {
+    if (!id || !selectedDate) return undefined;
+    let active = true;
+    setLoadingSlots(true);
+    setSelectedTime('');
+    getDoctorSlots(id, { date: selectedDate })
+      .then((data) => {
+        if (!active) return;
+        const rawSlots = data?.days?.[0]?.slots || data?.slots || [];
+        const available = rawSlots.filter((s) => s.available !== false);
+        setSlots(available);
+        setSelectedTime(available[0]?.start || '');
+      })
+      .catch(() => {
+        if (active) setSlots([]);
+      })
+      .finally(() => {
+        if (active) setLoadingSlots(false);
+      });
+    return () => { active = false; };
+  }, [id, selectedDate]);
 
   const handleDateChange = (date) => {
     setSelectedDate(date);
-    setSelectedTime(doctorSlots[date]?.[0] || '');
   };
 
   const handleProceedBooking = () => {
-    if (!selectedTime) return;
-    navigate(`/book/${doctor.id}?date=${selectedDate}&time=${selectedTime}`);
+    if (!selectedTime || !doctor) return;
+    navigate(`/book/${doctor.id}?date=${selectedDate}&time=${encodeURIComponent(selectedTime)}`);
   };
+
+  if (loadingDoctor) {
+    return (
+      <div className="doc-profile-page">
+        <div className="doc-profile-container">
+          <div className="profile-section-card">Loading specialist profile...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (doctorError || !doctor) {
+    return (
+      <div className="doc-profile-page">
+        <div className="doc-profile-container">
+          <Link to="/doctors" className="doc-back-link">
+            <ArrowLeft size={15} />
+            <span>Back to Specialists</span>
+          </Link>
+          <div className="profile-section-card">
+            <h2 className="section-card-title">Specialist Unavailable</h2>
+            <p className="section-card-text">{doctorError || 'Doctor not found.'}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="doc-profile-page">
@@ -158,19 +240,25 @@ const DoctorProfilePage = () => {
                   <span>2. Select Consultation Time</span>
                 </label>
                 <div className="time-slots-grid">
-                  {(doctorSlots[selectedDate] || []).map((time) => {
-                    const isSelected = time === selectedTime;
-                    return (
-                      <button
-                        key={time}
-                        type="button"
-                        className={`time-slot-tile${isSelected ? ' time-slot-tile--active' : ''}`}
-                        onClick={() => setSelectedTime(time)}
-                      >
-                        {time}
-                      </button>
-                    );
-                  })}
+                  {loadingSlots ? (
+                    <span className="section-card-text">Loading slots...</span>
+                  ) : slots.length === 0 ? (
+                    <span className="section-card-text">No slots available for this date.</span>
+                  ) : (
+                    slots.map((slot) => {
+                      const isSelected = slot.start === selectedTime;
+                      return (
+                        <button
+                          key={slot.start}
+                          type="button"
+                          className={`time-slot-tile${isSelected ? ' time-slot-tile--active' : ''}`}
+                          onClick={() => setSelectedTime(slot.start)}
+                        >
+                          {slot.start}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 

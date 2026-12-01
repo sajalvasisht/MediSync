@@ -1,41 +1,49 @@
-import React, { useState } from 'react';
-import doctorLoopVideo from '../../assets/consult/doctor-loop.mp4';
+import React, { useEffect, useRef } from 'react';
 import './VideoTile.css';
 
-const VideoTile = ({ name, role, isSelf, isMuted, isCameraOff, videoSrc = doctorLoopVideo }) => {
-  const [videoError, setVideoError] = useState(false);
+const VideoTile = ({ name = 'Participant', role, isSelf, isMuted, isCameraOff, stream = null }) => {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [stream]);
+
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className={`video-tile${isSelf ? ' video-tile--self' : ' video-tile--remote'}`}>
       {!isCameraOff ? (
         <div className="video-tile__stream">
-          {!isSelf && videoSrc && !videoError ? (
+          {stream ? (
             <>
               <video
-                src={videoSrc}
+                ref={videoRef}
                 autoPlay
-                loop
-                muted
+                muted={isSelf}
                 playsInline
                 className="video-tile__video"
-                onError={() => setVideoError(true)}
               />
-              <div className="video-tile__live-scrim" />
+              {!isSelf && <div className="video-tile__live-scrim" />}
             </>
           ) : (
             <>
               <div className="video-tile__self-bg" />
               <div className="video-tile__silhouette">
-                <span className="video-tile__initials">
-                  {name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-                </span>
+                <span className="video-tile__initials">{initials || 'MS'}</span>
               </div>
               <div className="video-tile__pulse-glow" />
             </>
           )}
 
-          {/* Live HD Tag on remote stream */}
-          {!isSelf && !videoError && (
+          {!isSelf && stream && (
             <div className="video-tile__stream-status">
               <span className="stream-status-dot" />
               <span>HD 1080p &bull; Secure P2P</span>
@@ -44,9 +52,7 @@ const VideoTile = ({ name, role, isSelf, isMuted, isCameraOff, videoSrc = doctor
         </div>
       ) : (
         <div className="video-tile__cam-off">
-          <div className="cam-off-avatar">
-            {name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-          </div>
+          <div className="cam-off-avatar">{initials || 'MS'}</div>
           <span className="cam-off-label">Camera is turned off</span>
         </div>
       )}

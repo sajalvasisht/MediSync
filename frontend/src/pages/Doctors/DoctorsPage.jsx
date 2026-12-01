@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Search, Filter, Star, Clock, Video, Calendar, ShieldCheck, MapPin, Globe } from 'lucide-react';
-import doctorsData from '../../data/doctors';
+import { getDoctors } from '../../services/endpoints';
 import Badge from '../../components/common/Badge';
 import Rating from '../../components/common/Rating';
 import './DoctorsPage.css';
@@ -49,26 +49,41 @@ const DoctorsPage = () => {
   const [selectedSpecialty, setSelectedSpecialty] = useState(initialSpecialty);
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedLanguage, setSelectedLanguage] = useState('All');
-  const [maxFee, setMaxFee] = useState(1000);
+  const [maxFee, setMaxFee] = useState(5000);
   const [minRating, setMinRating] = useState(0);
+  const [doctors, setDoctors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const filteredDoctors = useMemo(() => {
-    return doctorsData.filter((doc) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = doc.name.toLowerCase().includes(q);
-        const matchesHosp = doc.hospital.toLowerCase().includes(q);
-        const matchesSpec = doc.specialty.toLowerCase().includes(q);
-        if (!matchesName && !matchesHosp && !matchesSpec) return false;
-      }
-      if (selectedSpecialty !== 'All' && doc.specialty !== selectedSpecialty) return false;
-      if (selectedCity !== 'All' && doc.city !== selectedCity) return false;
-      if (selectedLanguage !== 'All' && !doc.language.includes(selectedLanguage)) return false;
-      if (doc.fee > maxFee) return false;
-      if (doc.rating < minRating) return false;
-      return true;
-    });
+  const loadDoctors = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const data = await getDoctors({
+        specialty: selectedSpecialty,
+        city: selectedCity,
+        language: selectedLanguage,
+        maxFee,
+        minRating: minRating > 0 ? minRating : undefined,
+        search: searchQuery.trim() || undefined,
+      });
+      setDoctors(data?.doctors || []);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unable to load specialists.');
+      setDoctors([]);
+    } finally {
+      setLoading(false);
+    }
   }, [searchQuery, selectedSpecialty, selectedCity, selectedLanguage, maxFee, minRating]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadDoctors();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [loadDoctors]);
+
+  const filteredDoctors = doctors;
 
   return (
     <div className="doctors-page">
@@ -180,7 +195,7 @@ const DoctorsPage = () => {
                 id="fee-slider"
                 type="range"
                 min="300"
-                max="1200"
+                max="5000"
                 step="50"
                 value={maxFee}
                 onChange={(e) => setMaxFee(Number(e.target.value))}
@@ -228,14 +243,26 @@ const DoctorsPage = () => {
         <main className="doctors-grid-container">
           <div className="doctors-results-header">
             <span className="results-count">
-              Showing <strong>{filteredDoctors.length}</strong> available clinicians
+              {loading ? 'Loading clinicians...' : (
+                <>Showing <strong>{filteredDoctors.length}</strong> available clinicians</>
+              )}
             </span>
           </div>
 
-          {filteredDoctors.length === 0 ? (
+          {errorMsg ? (
             <div className="no-doctors-card">
-              <p className="no-doctors-title">No specialists match your criteria</p>
-              <p className="no-doctors-sub">Try expanding your price range or clearing specialty filters.</p>
+              <p className="no-doctors-title">Unable to load specialists</p>
+              <p className="no-doctors-sub">{errorMsg}</p>
+            </div>
+          ) : loading ? (
+            <div className="no-doctors-card">
+              <p className="no-doctors-title">Loading specialists...</p>
+              <p className="no-doctors-sub">Fetching verified clinicians from MediSync.</p>
+            </div>
+          ) : filteredDoctors.length === 0 ? (
+            <div className="no-doctors-card">
+              <p className="no-doctors-title">No doctors yet</p>
+              <p className="no-doctors-sub">Try expanding your price range, clearing filters, or check back once clinicians register.</p>
             </div>
           ) : (
             <div className="doctors-grid">

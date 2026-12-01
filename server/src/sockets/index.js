@@ -7,6 +7,7 @@ import {
   leaveConsultation,
   verifyRoomToken,
 } from '../modules/consultations/consultation.service.js';
+import { registerChatHandlers } from './chat.js';
 
 /**
  * Initialize Socket.io server with JWT authentication and WebRTC consultation signalling.
@@ -54,6 +55,8 @@ export const initSocketServer = (httpServer) => {
   });
 
   io.on('connection', (socket) => {
+    registerChatHandlers(io, socket);
+
     socket.on('consult:join', async (payload = {}, ack) => {
       try {
         const { appointmentId, roomToken } = payload;

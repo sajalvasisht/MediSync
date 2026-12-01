@@ -1,9 +1,6 @@
 const navLinks = [
-  { id: 'home', label: 'Studio', href: '#home' },
-  { id: 'specialists', label: 'Specialists', href: '/doctors' },
-  { id: 'treatments', label: 'Treatments', href: '#treatments' },
-  { id: 'results', label: 'Before & After', href: '#results' },
-  { id: 'contact', label: 'Contact', href: '#contact' },
+  { id: 'home', label: 'Home', href: '/' },
+  { id: 'specialists', label: 'Find Doctors', href: '/doctors' },
 ];
 
 export default navLinks;

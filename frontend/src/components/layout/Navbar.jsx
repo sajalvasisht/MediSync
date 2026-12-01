@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Calendar, LayoutDashboard, LogIn, LogOut, Phone, UserPlus } from 'lucide-react';
 import brand from '../../config/brand';
 import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
+import UnreadBadge from '../../features/chat/components/UnreadBadge';
+import { useChatThreads } from '../../features/chat/hooks/useChatThreads';
 import navLinks from '../../data/navLinks';
 import useScrollSpy from '../../hooks/useScrollSpy';
 import './Navbar.css';
@@ -39,6 +41,7 @@ const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
+  const { totalUnread } = useChatThreads();
 
   const isLanding = location.pathname === '/';
   const activeSectionId = useScrollSpy(isLanding ? LANDING_SECTION_IDS : [], 96);
@@ -178,6 +181,7 @@ const Navbar = () => {
                   <span className="navbar__user-name">{getShortDisplayName(user?.name)}</span>
                   <span className="navbar__user-role">{user?.role === 'DOCTOR' ? 'Doctor' : 'Patient'}</span>
                 </span>
+                <UnreadBadge count={totalUnread} />
               </Link>
 
               <button
@@ -205,9 +209,9 @@ const Navbar = () => {
                 <span>Sign In</span>
               </Link>
 
-              <Link to="/doctors" className="navbar__cta">
-                <Calendar size={14} aria-hidden="true" />
-                <span>Book Consult</span>
+              <Link to="/register" className="navbar__cta">
+                <UserPlus size={14} aria-hidden="true" />
+                <span>Register</span>
               </Link>
             </>
           )}

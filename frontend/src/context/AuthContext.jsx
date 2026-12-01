@@ -1,16 +1,33 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   clearStoredTokens,
-  getCurrentUser,
   getStoredTokens,
+  onSessionExpired,
+} from '../services/api';
+import {
+  getMyProfile,
   loginUser,
   logoutAllSessions,
   logoutUser,
-  onSessionExpired,
   registerUser,
-} from '../services/api';
+} from '../services/endpoints';
 
 const AuthContext = createContext(null);
+
+const AUTH_STORAGE_KEYS = new Set([
+  'medisync_access_token',
+  'medisync_refresh_token',
+  'medisync_remember_session',
+]);
 
 export const getDashboardPathForRole = (role) => {
   if (role === 'DOCTOR') return '/dashboard/doctor';
@@ -19,9 +36,20 @@ export const getDashboardPathForRole = (role) => {
 };
 
 export const AuthProvider = ({ children }) => {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredTokens().accessToken || getStoredTokens().refreshToken));
+  const [sessionNotice, setSessionNotice] = useState('');
+  const [isLoading, setIsLoading] = useState(() =>
+    Boolean(getStoredTokens().accessToken || getStoredTokens().refreshToken),
+  );
+
+  const userRef = useRef(null);
+  userRef.current = user;
+
+  const clearSessionNotice = useCallback(() => {
+    setSessionNotice('');
+  }, []);
 
   const syncSession = useCallback(async () => {
     const { accessToken, refreshToken } = getStoredTokens();
@@ -34,12 +62,14 @@ export const AuthProvider = ({ children }) => {
 
     setIsLoading(true);
     try {
-      const data = await getCurrentUser();
+      const data = await getMyProfile();
       setUser(data?.user || null);
       setProfile(data?.profile || null);
       return data;
-    } catch {
-      clearStoredTokens();
+    } catch (err) {
+      if (err?.status === 401) {
+        clearStoredTokens();
+      }
       setUser(null);
       setProfile(null);
       return null;
@@ -56,33 +86,94 @@ export const AuthProvider = ({ children }) => {
     return onSessionExpired(() => {
       setUser(null);
       setProfile(null);
+      navigate('/login', {
+        replace: true,
+        state: {
+          sessionExpired: true,
+          toastMessage: 'Session expired. Please sign in again.',
+        },
+      });
     });
-  }, []);
+  }, [navigate]);
+
+  // Keep session consistent across tabs when localStorage tokens change
+  useEffect(() => {
+    const handleStorage = async (event) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key !== null && !AUTH_STORAGE_KEYS.has(event.key)) return;
+
+      const prevUser = userRef.current;
+      const { accessToken, refreshToken } = getStoredTokens();
+
+      if (!accessToken && !refreshToken) {
+        setUser(null);
+        setProfile(null);
+        if (prevUser) {
+          setSessionNotice('You were signed out in another tab.');
+          navigate('/login', {
+            replace: true,
+            state: { toastMessage: 'You were signed out in another tab.' },
+          });
+        }
+        return;
+      }
+
+      try {
+        const data = await getMyProfile();
+        const nextUser = data?.user || null;
+        const nextProfile = data?.profile || null;
+        setUser(nextUser);
+        setProfile(nextProfile);
+
+        const userChanged =
+          nextUser &&
+          (!prevUser || prevUser.id !== nextUser.id || prevUser.role !== nextUser.role);
+
+        if (userChanged) {
+          const msg = 'You were signed in as a different user in another tab';
+          setSessionNotice(msg);
+          navigate(getDashboardPathForRole(nextUser.role), {
+            replace: true,
+            state: { toastMessage: msg },
+          });
+        }
+      } catch (err) {
+        if (err?.status === 401) {
+          clearStoredTokens();
+          setUser(null);
+          setProfile(null);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [navigate]);
 
   const login = useCallback(async (credentials, remember = true) => {
     const data = await loginUser(credentials, remember);
     setUser(data?.user || null);
     setProfile(data?.profile || null);
+    setSessionNotice('');
     return data;
   }, []);
 
-  const register = useCallback(async (payload, remember = true) => {
-    const data = await registerUser(payload, remember);
-    setUser(data?.user || null);
-    setProfile(data?.profile || null);
-    return data;
+  const register = useCallback(async (payload) => {
+    return registerUser(payload);
   }, []);
 
   const logout = useCallback(async () => {
     await logoutUser();
     setUser(null);
     setProfile(null);
+    setSessionNotice('');
   }, []);
 
   const logoutAll = useCallback(async () => {
     await logoutAllSessions();
     setUser(null);
     setProfile(null);
+    setSessionNotice('');
   }, []);
 
   const value = useMemo(
@@ -91,13 +182,26 @@ export const AuthProvider = ({ children }) => {
       profile,
       isAuthenticated: Boolean(user),
       isLoading,
+      sessionNotice,
+      clearSessionNotice,
       login,
       register,
       logout,
       logoutAll,
       refreshUser: syncSession,
     }),
-    [user, profile, isLoading, login, register, logout, logoutAll, syncSession],
+    [
+      user,
+      profile,
+      isLoading,
+      sessionNotice,
+      clearSessionNotice,
+      login,
+      register,
+      logout,
+      logoutAll,
+      syncSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -112,4 +216,3 @@ export const useAuth = () => {
 };
 
 export default AuthContext;
-

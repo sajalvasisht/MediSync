@@ -1,14 +1,9 @@
 import React, { useState } from 'react';
-import { Send, X, FileText } from 'lucide-react';
+import { Send, X } from 'lucide-react';
 import './ChatPanel.css';
 
-const INITIAL_MESSAGES = [
-  { sender: 'Dr. Priya Sharma', time: '14:30', text: 'Good afternoon, Vikramaditya! I have your latest ECG Holter report open. How have you been feeling since our last visit?' },
-  { sender: 'You', time: '14:31', text: 'Hello Doctor! The palpitations have decreased, but I felt a brief flutter on Tuesday morning while walking uphill.' },
-];
-
 const ChatPanel = ({ isOpen, onClose }) => {
-  const [messages, setMessages] = useState(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState([]);
   const [inputVal, setInputVal] = useState('');
 
   if (!isOpen) return null;

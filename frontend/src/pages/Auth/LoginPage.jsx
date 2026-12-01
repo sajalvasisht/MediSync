@@ -1,38 +1,30 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertCircle, Eye, EyeOff, Lock, LogIn, Mail, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
 import './Auth.css';
-
-const DEMO_DOCTOR = {
-  email: 'priya.sharma@medisync.health',
-  password: 'DoctorSeed#2026',
-};
 
 const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   const [portalHint, setPortalHint] = useState('patient');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const toastMessage = location.state?.toastMessage || '';
+  const isSessionExpired = Boolean(location.state?.sessionExpired);
+
   const handlePortalSwitch = (nextPortal) => {
     setPortalHint(nextPortal);
-    setErrorMsg('');
-  };
-
-  const handleFillSeededDoctor = () => {
-    setPortalHint('doctor');
-    setEmail(DEMO_DOCTOR.email);
-    setPassword(DEMO_DOCTOR.password);
     setErrorMsg('');
   };
 
@@ -49,17 +41,20 @@ const LoginPage = () => {
     try {
       const data = await login({ email: email.trim(), password }, rememberMe);
       const role = data?.user?.role;
+      const redirectParam = searchParams.get('redirect');
       const fromLocation = location.state?.from;
-      const targetPath = fromLocation
-        ? `${fromLocation.pathname}${fromLocation.search || ''}`
-        : getDashboardPathForRole(role);
+      const targetPath =
+        (redirectParam && redirectParam.startsWith('/') ? redirectParam : null) ||
+        (fromLocation ? `${fromLocation.pathname}${fromLocation.search || ''}` : null) ||
+        getDashboardPathForRole(role);
 
       navigate(targetPath, { replace: true });
     } catch (err) {
+      const firstFieldError = err?.fieldErrors ? Object.values(err.fieldErrors)[0] : null;
       const firstDetail = Array.isArray(err?.details) && err.details.length > 0
         ? err.details[0]?.message
         : null;
-      setErrorMsg(firstDetail || err?.message || 'Unable to sign in. Please check your credentials.');
+      setErrorMsg(firstFieldError || firstDetail || err?.message || 'Unable to sign in. Please check your credentials.');
     } finally {
       setSubmitting(false);
     }
@@ -104,19 +99,12 @@ const LoginPage = () => {
             </button>
           </div>
 
-          {portalHint === 'doctor' && (
-            <div className="auth-demo-banner">
+          {toastMessage && !errorMsg && (
+            <div className={isSessionExpired ? 'auth-error-alert' : 'auth-demo-banner'} role="status">
               <div className="auth-demo-copy">
-                <Sparkles size={14} aria-hidden="true" />
-                <span>Seeded demo clinician available</span>
+                {isSessionExpired ? <AlertCircle size={14} aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+                <span>{toastMessage}</span>
               </div>
-              <button
-                type="button"
-                className="auth-demo-btn"
-                onClick={handleFillSeededDoctor}
-              >
-                Use Dr. Priya Demo
-              </button>
             </div>
           )}
 
@@ -137,7 +125,7 @@ const LoginPage = () => {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder={portalHint === 'doctor' ? 'priya.sharma@medisync.health' : 'you@example.com'}
+                  placeholder="you@example.com"
                   className="auth-input auth-input--with-icon"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

@@ -12,6 +12,7 @@ import RegisterPage from './pages/Auth/RegisterPage';
 import PatientDashboard from './pages/Dashboard/PatientDashboard';
 import DoctorDashboard from './pages/Dashboard/DoctorDashboard';
 import ConsultRoom from './pages/Consult/ConsultRoom';
+import ChatPage from './features/chat/ChatPage';
 import NotFoundPage from './pages/NotFound/NotFoundPage';
 
 const ScrollToTop = () => {
@@ -40,66 +41,95 @@ const GuestOnlyRoute = ({ children }) => {
   return children;
 };
 
-const App = () => (
-  <>
-    <ScrollToTop />
-    <Routes>
-      <Route element={<PageShell />}>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/doctors" element={<DoctorsPage />} />
-        <Route path="/doctors/:id" element={<DoctorProfilePage />} />
-        <Route
-          path="/login"
-          element={
-            <GuestOnlyRoute>
-              <LoginPage />
-            </GuestOnlyRoute>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <GuestOnlyRoute>
-              <RegisterPage />
-            </GuestOnlyRoute>
-          }
-        />
-        <Route
-          path="/book/:doctorId"
-          element={
-            <ProtectedRoute roles={['PATIENT']}>
-              <BookingPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/patient"
-          element={
-            <ProtectedRoute roles={['PATIENT']}>
-              <PatientDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/doctor"
-          element={
-            <ProtectedRoute roles={['DOCTOR']}>
-              <DoctorDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/consult/:roomId"
-          element={
-            <ProtectedRoute roles={['PATIENT', 'DOCTOR', 'ADMIN']}>
-              <ConsultRoom />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
-  </>
-);
+const App = () => {
+  const { isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="route-guard-loader" role="status" aria-live="polite">
+        <div className="route-guard-spinner" aria-hidden="true" />
+        <p className="route-guard-text">Restoring your MediSync session...</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<PageShell />}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/doctors" element={<DoctorsPage />} />
+          <Route path="/doctors/:id" element={<DoctorProfilePage />} />
+          <Route
+            path="/login"
+            element={
+              <GuestOnlyRoute>
+                <LoginPage />
+              </GuestOnlyRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <GuestOnlyRoute>
+                <RegisterPage />
+              </GuestOnlyRoute>
+            }
+          />
+          <Route
+            path="/book/:doctorId"
+            element={
+              <ProtectedRoute roles={['PATIENT', 'DOCTOR', 'ADMIN']}>
+                <BookingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/patient"
+            element={
+              <ProtectedRoute roles={['PATIENT']}>
+                <PatientDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/patient/messages"
+            element={
+              <ProtectedRoute roles={['PATIENT']}>
+                <ChatPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/doctor"
+            element={
+              <ProtectedRoute roles={['DOCTOR']}>
+                <DoctorDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/doctor/messages"
+            element={
+              <ProtectedRoute roles={['DOCTOR']}>
+                <ChatPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/consult/:roomId"
+            element={
+              <ProtectedRoute roles={['PATIENT', 'DOCTOR', 'ADMIN']}>
+                <ConsultRoom />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </>
+  );
+};
 
 export default App;
