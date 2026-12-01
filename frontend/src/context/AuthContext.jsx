@@ -98,10 +98,9 @@ export const AuthProvider = ({ children }) => {
 
   // Keep session consistent across tabs when localStorage tokens change
   useEffect(() => {
-    const handleStorage = async (event) => {
-      if (event.storageArea !== window.localStorage) return;
-      if (event.key !== null && !AUTH_STORAGE_KEYS.has(event.key)) return;
+    let debounceTimer = null;
 
+    const syncFromStorage = async () => {
       const prevUser = userRef.current;
       const { accessToken, refreshToken } = getStoredTokens();
 
@@ -146,8 +145,20 @@ export const AuthProvider = ({ children }) => {
       }
     };
 
+    const handleStorage = (event) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key !== null && !AUTH_STORAGE_KEYS.has(event.key)) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        syncFromStorage();
+      }, 80);
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [navigate]);
 
   const login = useCallback(async (credentials, remember = true) => {

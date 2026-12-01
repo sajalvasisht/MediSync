@@ -74,12 +74,11 @@ export const setStoredTokens = (tokens, remember) => {
   const shouldRemember =
     typeof remember === 'boolean' ? remember : isRememberedSession();
 
-  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
-  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-
   const storage = shouldRemember ? window.localStorage : window.sessionStorage;
+  const otherStorage = shouldRemember ? window.sessionStorage : window.localStorage;
+
+  otherStorage.removeItem(ACCESS_TOKEN_KEY);
+  otherStorage.removeItem(REFRESH_TOKEN_KEY);
   window.localStorage.setItem(REMEMBER_SESSION_KEY, shouldRemember ? 'true' : 'false');
 
   if (tokens.accessToken) {
