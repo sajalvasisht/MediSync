@@ -5,10 +5,12 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isTest = nodeEnv === 'test';
+
+if (!isTest) {
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 const requiredInNonTest = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
 
